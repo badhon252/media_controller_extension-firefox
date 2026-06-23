@@ -40,6 +40,11 @@
 
     wireInput(session);
     document.body.appendChild(overlay);
+
+    // §8: detect DRM/CDM-protected video that renders black after lift.
+    if (el instanceof HTMLVideoElement) {
+      monitorBlackFrames(el, overlay);
+    }
   };
 
   function buildOverlay() {
@@ -201,4 +206,56 @@
 
   // Exposed for Task 12 controls to use.
   window.mediascopeInternal = { writeRememberedZoom };
+
+  /**
+   * §8: sample a few frames; if the video stays persistently black while playing,
+   * show a "couldn't lift" notice. Uses requestVideoFrameCallback when available,
+   * else a timeupdate fallback.
+   */
+  function monitorBlackFrames(video, overlay) {
+    let blackHits = 0;
+    const SAMPLES = 5;
+    const draw = document.createElement('canvas');
+    draw.width = 8; draw.height = 8;
+    const ctx = draw.getContext('2d', { willReadFrequently: true });
+
+    const check = () => {
+      try {
+        ctx.drawImage(video, 0, 0, draw.width, draw.height);
+        const { data } = ctx.getImageData(0, 0, draw.width, draw.height);
+        let sum = 0;
+        for (let i = 0; i < data.length; i += 4) sum += data[i] + data[i + 1] + data[i + 2];
+        const avg = sum / (data.length / 4);
+        if (avg < 5) blackHits++; else blackHits = 0;
+      } catch {
+        // tainted canvas (cross-origin without CORS) -> can't tell; assume fine.
+        return true;
+      }
+      if (blackHits >= SAMPLES) {
+        showNotice(overlay, "Couldn't lift this video (likely DRM-protected).");
+        return false;
+      }
+      return true;
+    };
+
+    if ('requestVideoFrameCallback' in HTMLVideoElement.prototype) {
+      const tick = () => {
+        if (!session || session.overlay !== overlay) return;
+        if (video.currentTime > 0 && !video.paused && check()) {
+          video.requestVideoFrameCallback(tick);
+        }
+      };
+      video.requestVideoFrameCallback(tick);
+    } else {
+      const onTime = () => { if (session && session.overlay === overlay) check(); };
+      video.addEventListener('timeupdate', onTime);
+    }
+  }
+
+  function showNotice(overlay, text) {
+    const n = document.createElement('div');
+    n.className = 'mediascope-notice';
+    n.textContent = text;
+    overlay.appendChild(n);
+  }
 })();
