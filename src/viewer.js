@@ -1,0 +1,111 @@
+// src/viewer.js — viewer presentation. Operates on an element handed to it;
+// knows nothing about HOW it was triggered.
+
+(function () {
+  const M = globalThis.mediascopeMath; // pure, unit-tested functions
+  let session = null; // active viewer session, or null
+
+  /** Open the viewer for a media element. */
+  window.mediascopeOpen = async function (el) {
+    if (session) closeViewer(); // one at a time
+    if (!el) return;
+
+    // Save original DOM position for exact restore (R10).
+    const originalParent = el.parentNode;
+    const originalNext = el.nextSibling;
+
+    const state = M.defaultState();
+    const overlay = buildOverlay();
+
+    // Lift: move the real element (keeps playback/state alive).
+    el.classList.add('mediascope-media');
+    overlay.appendChild(el);
+
+    // Fit + apply remembered zoom, then render.
+    const rememberedZoom = await readRememberedZoom();
+    const fit = M.computeFitScale(naturalW(el), naturalH(el), window.innerWidth, window.innerHeight);
+    state.zoom = M.applyRememberedZoom(fit, rememberedZoom);
+
+    session = { overlay, media: el, state, originalParent, originalNext, fitScale: fit, rememberedZoom };
+    render(el, state);
+
+    // D5: re-assert overlay if a hostile page removes it.
+    const guard = new MutationObserver(() => {
+      if (!document.body.contains(overlay)) {
+        document.documentElement.appendChild(overlay);
+      }
+    });
+    guard.observe(document.documentElement, { childList: true, subtree: true });
+    session.guard = guard;
+
+    wireInput(session);
+    document.body.appendChild(overlay);
+  };
+
+  function buildOverlay() {
+    const ov = document.createElement('div');
+    ov.className = 'mediascope-overlay';
+    return ov;
+  }
+
+  function naturalW(el) {
+    return el instanceof HTMLImageElement ? (el.naturalWidth || el.width) : (el.videoWidth || el.width);
+  }
+  function naturalH(el) {
+    return el instanceof HTMLImageElement ? (el.naturalHeight || el.height) : (el.videoHeight || el.height);
+  }
+
+  function render(media, state) {
+    media.style.transform = M.composeTransform(state);
+    media.style.filter = M.composeFilter(state);
+  }
+
+  function closeViewer() {
+    if (!session) return;
+    const { overlay, media, originalParent, originalNext, guard } = session;
+
+    // Restore element to exact original position (R10).
+    media.style.transform = '';
+    media.style.filter = '';
+    media.classList.remove('mediascope-media');
+    if (originalNext && originalNext.parentNode === originalParent) {
+      originalParent.insertBefore(media, originalNext);
+    } else if (originalParent) {
+      originalParent.appendChild(media);
+    }
+
+    guard?.disconnect();
+    overlay.remove();
+    session = null;
+  }
+
+  // Expose close for toolbar (Task 12) and as a safety escape hatch.
+  window.mediascopeClose = closeViewer;
+
+  // --- input wiring placeholder; replaced fully in Task 12 ---
+  function wireInput(sess) {
+    sess.onKey = (e) => { if (e.key === 'Escape') closeViewer(); };
+    document.addEventListener('keydown', sess.onKey);
+    sess.overlay.addEventListener('click', (e) => {
+      // R2: click on backdrop (not media/toolbar) closes.
+      if (e.target === sess.overlay) closeViewer();
+    });
+  }
+
+  // --- storage helpers (R9 zoom memory) ---
+  async function readRememberedZoom() {
+    try {
+      const res = await browser.storage.session.get('rememberedZoom');
+      return typeof res.rememberedZoom === 'number' ? res.rememberedZoom : 1;
+    } catch { return 1; }
+  }
+
+  async function writeRememberedZoom(multiplier) {
+    try {
+      await browser.storage.session.set({ rememberedZoom: M.clampZoom(multiplier) });
+    } catch {}
+  }
+
+  // Exposed for Task 12 controls to use.
+  window.mediascopeInternal = { writeRememberedZoom };
+})();
