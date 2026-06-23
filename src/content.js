@@ -29,7 +29,7 @@
     if (typeof targetElementId !== 'number') return null;
     const el = browser.menus?.getTargetElement?.(targetElementId);
     if (isMedia(el)) return el;
-    return pierceForMedia(el) || null;
+    return pierceForMedia(el) || adapterVideo(location.hostname) || null;
   }
 
   /**
@@ -37,7 +37,7 @@
    */
   function resolveFromTarget(target) {
     if (isMedia(target)) return target;
-    return pierceForMedia(target) || null;
+    return pierceForMedia(target) || adapterVideo(location.hostname) || null;
   }
 
   function isMedia(el) {
@@ -61,6 +61,20 @@
       if (node.querySelectorAll) {
         node.querySelectorAll('*').forEach((c) => stack.push(c));
       }
+    }
+    return null;
+  }
+
+  /**
+   * §8 site adapters: locate the real <video> on sites that hide it.
+   * Returns an HTMLVideoElement or null.
+   */
+  function adapterVideo(host) {
+    // YouTube: the player is a #movie_player containing video.html5-main-video
+    if (host && /(^|\.)youtube\.com$/.test(host)) {
+      return document.querySelector('video.html5-main-video')
+          || document.querySelector('#movie_player video')
+          || null;
     }
     return null;
   }
