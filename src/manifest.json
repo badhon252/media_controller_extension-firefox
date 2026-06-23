@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "MediaScope",
+  "version": "0.1.0",
+  "description": "Open any image or video into a fullscreen viewer with zoom, pan, rotate, flip, and filter controls.",
+  "permissions": ["menus", "storage", "commands"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "scripts": ["background.js"] },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "all_frames": true,
+      "match_origin_as_fallback": true,
+      "js": ["viewer-math.js", "content.js", "viewer.js"],
+      "css": ["viewer.css"]
+    }
+  ],
+  "commands": {
+    "open-fullscreen": {
+      "suggested_key": { "default": "Alt+F" },
+      "description": "Open the hovered media in fullscreen viewer"
+    }
+  }
+}
