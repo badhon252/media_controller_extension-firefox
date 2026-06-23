@@ -3,6 +3,7 @@
 
 (function () {
   const M = globalThis.mediascopeMath; // pure, unit-tested functions
+  const HQ = globalThis.mediascopeHQ;  // high-quality media upgrade logic
   let session = null; // active viewer session, or null
   let openToken = null; // re-entrancy guard for async open()
 
@@ -50,6 +51,9 @@
     session = { overlay, media: el, state, originalParent, originalNext, fitScale: fit, rememberedZoom };
     render(el, state);
 
+    // Attempt to load highest-quality media variant.
+    upgradeMedia(el);
+
     // D5: re-assert overlay if a hostile page removes it.
     const guard = new MutationObserver(() => {
       if (!document.body.contains(overlay)) {
@@ -94,6 +98,43 @@
   function render(media, state) {
     media.style.transform = M.composeTransform(state);
     media.style.filter = M.composeFilter(state);
+  }
+
+  /**
+   * Attempt to swap the media element to a higher-quality source.
+   * For images: tries data-attributes, strips thumbnails/size params, upgrades CDN segments.
+   * For videos: picks highest-bitrate <source>.
+   * Non-destructive: if the HQ URL fails to load, the original remains.
+   */
+  function upgradeMedia(el) {
+    if (!HQ) return;
+    try {
+      if (el instanceof HTMLImageElement) {
+        const hqUrl = HQ.upgradeImageUrl(el);
+        if (hqUrl && hqUrl !== el.src) {
+          const prevSrc = el.src;
+          // Try loading; revert on failure.
+          el.onerror = () => { if (el.src !== prevSrc) el.src = prevSrc; };
+          el.src = hqUrl;
+          // Re-fit once the HQ image loads (natural dimensions may change).
+          el.onload = () => {
+            if (!session || session.media !== el) return;
+            const fit = M.computeFitScale(naturalW(el), naturalH(el), window.innerWidth, window.innerHeight);
+            session.state.zoom = M.applyRememberedZoom(fit, session.rememberedZoom);
+            session.fitScale = fit;
+            render(el, session.state);
+          };
+        }
+      } else if (el instanceof HTMLVideoElement) {
+        const hqUrl = HQ.upgradeVideoUrl(el);
+        if (hqUrl && hqUrl !== el.src) {
+          el.src = hqUrl;
+        }
+        // Also upgrade poster if available (visible before playback starts).
+        const hqPoster = HQ.upgradeVideoPoster(el);
+        if (hqPoster) el.poster = hqPoster;
+      }
+    } catch {}
   }
 
   function closeViewer() {
