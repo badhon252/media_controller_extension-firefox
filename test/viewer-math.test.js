@@ -100,3 +100,69 @@ test('nextRotation cycles 0 -> 90 -> 180 -> 270 -> 0', () => {
   assert.equal(nextRotation(180), 270);
   assert.equal(nextRotation(270), 0);
 });
+
+// --- Edge case tests ---
+
+test('clamp with equal min/max returns that value', () => {
+  assert.equal(clamp(5, 7, 7), 7);
+  assert.equal(clamp(-100, 7, 7), 7);
+});
+
+test('clampZoom at exact boundaries', () => {
+  assert.equal(clampZoom(0.1), 0.1);
+  assert.equal(clampZoom(10), 10);
+});
+
+test('computeFitScale with very wide panorama (extreme aspect ratio)', () => {
+  // 10000x100 image in 1600x900 -> min(1, 0.16, 9.0) = 0.16
+  assert.equal(computeFitScale(10000, 100, 1600, 900), 0.16);
+});
+
+test('computeFitScale with very tall image (extreme aspect ratio)', () => {
+  // 100x10000 image in 1600x900 -> min(1, 16, 0.09) = 0.09
+  assert.equal(computeFitScale(100, 10000, 1600, 900), 0.09);
+});
+
+test('computeFitScale square image in square viewport = 1 (no upscale)', () => {
+  assert.equal(computeFitScale(500, 500, 500, 500), 1);
+});
+
+test('composeTransform with zero state produces identity-ish transform', () => {
+  const s = { panX: 0, panY: 0, zoom: 1, rotation: 0, flipH: false, flipV: false };
+  assert.equal(composeTransform(s), 'translate(0px, 0px) scale(1) rotate(0deg) scaleX(1) scaleY(1)');
+});
+
+test('composeTransform with both flips', () => {
+  const s = { panX: 0, panY: 0, zoom: 1, rotation: 180, flipH: true, flipV: true };
+  assert.equal(composeTransform(s), 'translate(0px, 0px) scale(1) rotate(180deg) scaleX(-1) scaleY(-1)');
+});
+
+test('composeFilter at default (100%) is a no-op filter chain', () => {
+  const s = { brightness: 100, contrast: 100, saturate: 100 };
+  assert.equal(composeFilter(s), 'brightness(100%) contrast(100%) saturate(100%)');
+});
+
+test('composeFilter at zero brightness fully blacks out', () => {
+  const s = { brightness: 0, contrast: 100, saturate: 100 };
+  assert.equal(composeFilter(s), 'brightness(0%) contrast(100%) saturate(100%)');
+});
+
+test('defaultState returns a fresh object each call (no shared mutation)', () => {
+  const a = defaultState();
+  a.zoom = 5;
+  a.brightness = 50;
+  const b = defaultState();
+  assert.equal(b.zoom, 1);
+  assert.equal(b.brightness, 100);
+});
+
+test('recomputePanForZoom with no zoom change leaves pan untouched', () => {
+  const result = recomputePanForZoom({ x: 30, y: -20 }, 100, 50, 2, 2);
+  assert.equal(result.x, 30);
+  assert.equal(result.y, -20);
+});
+
+test('nextRotation wraps at 360 boundary', () => {
+  assert.equal(nextRotation(360), 90);   // (360+90)%360 = 90
+  assert.equal(nextRotation(450), 180);  // (450+90)%360 = 180
+});
