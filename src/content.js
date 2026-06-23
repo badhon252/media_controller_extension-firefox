@@ -18,6 +18,8 @@
     } else if (msg.type === 'mediascope-open-hovered') {
       const el = resolveFromTarget(lastPointerTarget);
       if (el) window.mediascopeOpen(el);
+    } else if (msg.type === 'mediascope-save-md') {
+      if (window.mediascopeSaveMd) window.mediascopeSaveMd(msg.url, msg.title);
     }
   });
 

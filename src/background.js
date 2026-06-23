@@ -3,6 +3,7 @@
 
 (function () {
   const MENU_ID = 'mediascope-open';
+  const MENU_MD = 'mediascope-save-md';
 
   browser.runtime.onInstalled.addListener(() => {
     browser.menus.create({
@@ -10,15 +11,25 @@
       title: 'Open in MediaScope (fullscreen)',
       contexts: ['image', 'video'],
     });
+    browser.menus.create({
+      id: MENU_MD,
+      title: 'Save page as Markdown',
+      contexts: ['page'],
+    });
   });
 
   // R1(a): right-click on image/video -> send open with the element id.
   browser.menus.onClicked.addListener((info, tab) => {
-    if (info.menuItemId !== MENU_ID || !tab?.id) return;
-    browser.tabs.sendMessage(tab.id, {
-      type: 'mediascope-open',
-      targetElementId: info.targetElementId,
-    }).catch(() => { /* tab may have no content script (about: page) — ignore */ });
+    if (!tab?.id) return;
+    if (info.menuItemId === MENU_ID) {
+      browser.tabs.sendMessage(tab.id, {
+        type: 'mediascope-open',
+        targetElementId: info.targetElementId,
+      }).catch(() => {});
+    } else if (info.menuItemId === MENU_MD) {
+      browser.tabs.sendMessage(tab.id, { type: 'mediascope-save-md', url: info.pageUrl, title: tab.title })
+        .catch(() => {});
+    }
   });
 
   // R1(b): Alt+F -> send open-hovered to the active tab.
