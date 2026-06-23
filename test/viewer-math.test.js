@@ -52,3 +52,25 @@ test('recomputePanForZoom is symmetric (zoom out reverses)', () => {
   assert.equal(z2.x, 0);
   assert.equal(z2.y, 0);
 });
+
+import { composeTransform, composeFilter, defaultState } from '../src/viewer-math.js';
+
+test('defaultState has zeroed pan/rotation, no flip, 100% filters', () => {
+  assert.deepEqual(defaultState(), {
+    panX: 0, panY: 0, zoom: 1, rotation: 0, flipH: false, flipV: false,
+    brightness: 100, contrast: 100, saturate: 100,
+  });
+});
+
+test('composeTransform builds translate scale rotate scaleX scaleY', () => {
+  const s = { panX: 10, panY: -5, zoom: 2, rotation: 90, flipH: true, flipV: false };
+  assert.equal(
+    composeTransform(s),
+    'translate(10px, -5px) scale(2) rotate(90deg) scaleX(-1) scaleY(1)'
+  );
+});
+
+test('composeFilter builds brightness contrast saturate', () => {
+  const s = { brightness: 120, contrast: 80, saturate: 100 };
+  assert.equal(composeFilter(s), 'brightness(120%) contrast(80%) saturate(100%)');
+});

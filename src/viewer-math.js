@@ -47,3 +47,26 @@ export function recomputePanForZoom(oldPan, cursorLocalX, cursorLocalY, oldZoom,
     y: oldPan.y + cursorLocalY * (oldZoom - newZoom),
   };
 }
+
+/** Fresh per-open transform/filter state (R8: pan/rotation/filters reset each open). */
+export function defaultState() {
+  return {
+    panX: 0, panY: 0, zoom: 1, rotation: 0, flipH: false, flipV: false,
+    brightness: 100, contrast: 100, saturate: 100,
+  };
+}
+
+/**
+ * Compose the CSS transform string from state.
+ * Order: translate, scale, rotate, flip. (Pan happens in screen space.)
+ */
+export function composeTransform(s) {
+  const flipX = s.flipH ? -1 : 1;
+  const flipY = s.flipV ? -1 : 1;
+  return `translate(${s.panX}px, ${s.panY}px) scale(${s.zoom}) rotate(${s.rotation}deg) scaleX(${flipX}) scaleY(${flipY})`;
+}
+
+/** Compose the CSS filter string from state. */
+export function composeFilter(s) {
+  return `brightness(${s.brightness}%) contrast(${s.contrast}%) saturate(${s.saturate}%)`;
+}
