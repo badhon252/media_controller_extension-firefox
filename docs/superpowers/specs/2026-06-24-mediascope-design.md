@@ -121,6 +121,8 @@ The context-menu `mediaType:"video"` target is usually a plain `<video>` (works 
   "background": { "scripts": ["background.js"] },
   "content_scripts": [{
     "matches": ["<all_urls>"],
+    "all_frames": true,
+    "match_origin_as_fallback": true,
     "js": ["content.js", "viewer.js"],
     "css": ["viewer.css"]
   }],
@@ -154,8 +156,39 @@ Load as a temporary add-on via `about:debugging` → "Load Temporary Add-on". Ma
 | Close via Esc / backdrop / × | All three restore the element to its original DOM spot |
 | Zoom memory across two images | Second image opens with first's zoom multiplier applied |
 | Page layout after close | Unmodified — no orphaned nodes, no layout shift |
+| **Strict-CSP site (GitHub/banking)** | Viewer opens; CSS/JS load despite CSP |
+| **Cross-origin iframe** | Media inside the iframe opens in the viewer |
+| **Nested iframe** | Media in a deeply nested frame opens |
+| **Open Shadow DOM media** | `<img>`/`<video>` inside a web component's shadow root is found and opens |
+| **`blob:`/`data:` media** | Opens correctly |
+| **Late-injected media** | Media added after page load is targetable |
+| **Hostile overlay-removal page** | Overlay is restored immediately when removed |
 
-## 12. Out of Scope (v1)
+## 12. Universal Coverage
+
+**Goal:** Maximal coverage — the viewer must work on every real-world web page. The extension defends against the techniques pages use to block or break injected overlays.
+
+### Hard exceptions (physically impossible — browser security boundaries)
+
+| Page type | Reason | Impact |
+|-----------|--------|--------|
+| `about:*` pages (`about:config`, `about:preferences`, `about:debugging`) | Firefox forbids content scripts on browser-internal pages | Rarely contain target media |
+| `addons.mozilla.org` (AMO) | Mozilla hard-blocks all extensions from operating | Negligible |
+| `moz-extension://*` extension pages | Same restriction | Negligible |
+| Media inside **closed** Shadow DOM | Encapsulated by web spec; unreachable from outside | Rare |
+
+These four are documented, accepted limitations. Everything else is in scope.
+
+### Defensive requirements
+
+- **D1 — Iframe coverage:** content script runs in every frame, including nested and cross-origin iframes (`all_frames: true`, `match_origin_as_fallback: true`).
+- **D2 — Shadow DOM piercing:** locating the target element walks every element's `shadowRoot` recursively, so media inside open shadow roots is found.
+- **D3 — CSP bypass:** CSS and JS are injected via the manifest (not inline), which bypasses strict Content-Security-Policy. Runtime styles are set via the DOM `.style` API, which CSP does not block.
+- **D4 — Overlay robustness:** the overlay uses `position:fixed; inset:0` with max `z-index` (`2147483647`) and an aggressive CSS reset on its subtree so page styles (`overflow`, `position`, `transform`) cannot fight it.
+- **D5 — Overlay re-assertion:** a MutationObserver watches the overlay; if a hostile page removes or re-parents it, the observer restores it immediately.
+- **D6 — Dynamic / late-loaded media:** `blob:` and `data:` URL media are matched; a MutationObserver re-scans the document so media added after load is targetable.
+
+## 13. Out of Scope (v1)
 
 - Light theme / theme switching.
 - Loading higher-resolution image variants.
