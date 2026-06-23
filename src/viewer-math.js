@@ -75,3 +75,15 @@ export function composeFilter(s) {
 export function nextRotation(current) {
   return (current + 90) % 360;
 }
+
+// --- In-page bridge (content scripts are classic, not ES modules) ---
+// In a browser content-script context `export` is a no-op for sharing; expose on a
+// global so viewer.js can use the SAME tested functions. Guarded so Node imports
+// (which use the `export` above) are unaffected.
+if (typeof globalThis !== 'undefined' && typeof window !== 'undefined') {
+  globalThis.mediascopeMath = {
+    clamp, clampZoom, computeFitScale, applyRememberedZoom,
+    recomputePanForZoom, composeTransform, composeFilter,
+    defaultState, nextRotation, MIN_ZOOM, MAX_ZOOM,
+  };
+}
