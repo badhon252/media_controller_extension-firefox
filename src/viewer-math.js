@@ -34,17 +34,20 @@ export function clampZoom(z) {
 
 /**
  * Recompute pan offset so the point under the cursor stays fixed across a zoom change.
- * cursorLocalX/Y: cursor position relative to the (untranslated, unzoomed) media center, in px.
+ * cursorLocalX/Y: cursor position relative to the RENDERED media center, in px
+ *                 (i.e. from getBoundingClientRect(), so already scaled by oldZoom).
  * oldZoom, newZoom: zoom factors before/after.
  * Returns new {x, y} pan offset.
  *
- * Invariant we maintain:  pan + cursorLocal * zoom == constant (cursor screen pos).
- * => newPan = oldPan + cursorLocal * (oldZoom - newZoom)
+ * The point under the cursor in natural (unzoomed) coords is cursorLocal / oldZoom.
+ * To keep its screen position invariant: newPan = oldPan + (cursorLocal/oldZoom) * (oldZoom - newZoom).
  */
 export function recomputePanForZoom(oldPan, cursorLocalX, cursorLocalY, oldZoom, newZoom) {
+  const naturalX = cursorLocalX / oldZoom;
+  const naturalY = cursorLocalY / oldZoom;
   return {
-    x: oldPan.x + cursorLocalX * (oldZoom - newZoom),
-    y: oldPan.y + cursorLocalY * (oldZoom - newZoom),
+    x: oldPan.x + naturalX * (oldZoom - newZoom),
+    y: oldPan.y + naturalY * (oldZoom - newZoom),
   };
 }
 

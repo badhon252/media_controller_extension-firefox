@@ -47,10 +47,27 @@ test('recomputePanForZoom keeps cursor point fixed when zooming in', () => {
   assert.equal(result.y, 0);
 });
 
-test('recomputePanForZoom is symmetric (zoom out reverses)', () => {
-  const z2 = recomputePanForZoom({ x: -100, y: 0 }, 100, 0, 2, 1);
-  assert.equal(z2.x, 0);
-  assert.equal(z2.y, 0);
+test('recomputePanForZoom keeps cursor fixed when ALREADY zoomed (oldZoom=2)', () => {
+  // cursor rendered offset = 100px from center, pan (0,0), zoom 2 -> 3.
+  // The point under the cursor in natural coordinates is 100/2 = 50.
+  // To keep it fixed: newPan = 0 + 50*(2-3) = -50.
+  // (Buggy formula without /oldZoom would give -100.)
+  const result = recomputePanForZoom({ x: 0, y: 0 }, 100, 0, 2, 3);
+  assert.equal(result.x, -50);
+  assert.equal(result.y, 0);
+});
+
+test('recomputePanForZoom: tracked point stays at same SCREEN pixel after zoom', () => {
+  // Verify the real invariant: the screen position of the cursor point is unchanged.
+  // Start: pan=0, oldZoom=2, cursor at rendered offset 100.
+  // The natural point under cursor = 100/2 = 50.
+  // Screen pos of that point BEFORE = pan + natPt * oldZoom = 0 + 50*2 = 100.
+  const natPt = 100 / 2;
+  const screenBefore = 0 + natPt * 2;
+  // After zoom to 3 with corrected pan:
+  const result = recomputePanForZoom({ x: 0, y: 0 }, 100, 0, 2, 3);
+  const screenAfter = result.x + natPt * 3;
+  assert.equal(screenBefore, screenAfter); // both should be 100
 });
 
 import { composeTransform, composeFilter, defaultState } from '../src/viewer-math.js';
