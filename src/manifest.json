@@ -3,7 +3,7 @@
   "name": "MediaScope",
   "version": "0.1.0",
   "description": "Open any image or video into a fullscreen viewer with zoom, pan, rotate, flip, and filter controls.",
-  "permissions": ["menus", "storage", "commands"],
+  "permissions": ["menus", "storage"],
   "host_permissions": ["<all_urls>"],
   "background": { "scripts": ["background.js"] },
   "content_scripts": [
