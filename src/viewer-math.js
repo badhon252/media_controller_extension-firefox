@@ -23,3 +23,27 @@ export function computeFitScale(natW, natH, vpW, vpH) {
 export function applyRememberedZoom(fitScale, rememberedZoom) {
   return fitScale * rememberedZoom;
 }
+
+export const MIN_ZOOM = 0.1;
+export const MAX_ZOOM = 10;
+
+/** Clamp a zoom factor to the allowed range. */
+export function clampZoom(z) {
+  return clamp(z, MIN_ZOOM, MAX_ZOOM);
+}
+
+/**
+ * Recompute pan offset so the point under the cursor stays fixed across a zoom change.
+ * cursorLocalX/Y: cursor position relative to the (untranslated, unzoomed) media center, in px.
+ * oldZoom, newZoom: zoom factors before/after.
+ * Returns new {x, y} pan offset.
+ *
+ * Invariant we maintain:  pan + cursorLocal * zoom == constant (cursor screen pos).
+ * => newPan = oldPan + cursorLocal * (oldZoom - newZoom)
+ */
+export function recomputePanForZoom(oldPan, cursorLocalX, cursorLocalY, oldZoom, newZoom) {
+  return {
+    x: oldPan.x + cursorLocalX * (oldZoom - newZoom),
+    y: oldPan.y + cursorLocalY * (oldZoom - newZoom),
+  };
+}

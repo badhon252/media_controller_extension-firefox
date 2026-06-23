@@ -29,3 +29,26 @@ test('applyRememberedZoom multiplies fit by remembered zoom', () => {
   assert.equal(applyRememberedZoom(0.5, 2), 1.0);
   assert.equal(applyRememberedZoom(0.75, 1), 0.75);
 });
+
+import { clampZoom, recomputePanForZoom } from '../src/viewer-math.js';
+
+test('clampZoom constrains to [0.1, 10]', () => {
+  assert.equal(clampZoom(0.05), 0.1);
+  assert.equal(clampZoom(5), 5);
+  assert.equal(clampZoom(50), 10);
+});
+
+test('recomputePanForZoom keeps cursor point fixed when zooming in', () => {
+  // Media centered at origin offset pan=(0,0), cursor at image-local (100,0),
+  // zoom changes 1 -> 2. After zoom the point at local 100 should still sit under the cursor.
+  const result = recomputePanForZoom({ x: 0, y: 0 }, 100, 0, 1, 2);
+  // Expected pan.x so that pan + 100*2 == 100 (cursor stays) => pan.x = -100
+  assert.equal(result.x, -100);
+  assert.equal(result.y, 0);
+});
+
+test('recomputePanForZoom is symmetric (zoom out reverses)', () => {
+  const z2 = recomputePanForZoom({ x: -100, y: 0 }, 100, 0, 2, 1);
+  assert.equal(z2.x, 0);
+  assert.equal(z2.y, 0);
+});
