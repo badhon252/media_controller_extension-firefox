@@ -4,11 +4,16 @@
 (function () {
   const M = globalThis.mediascopeMath; // pure, unit-tested functions
   let session = null; // active viewer session, or null
+  let openToken = null; // re-entrancy guard for async open()
 
   /** Open the viewer for a media element. */
   window.mediascopeOpen = async function (el) {
     if (session) closeViewer(); // one at a time
     if (!el) return;
+
+    // Re-entrancy guard: tag this open so a concurrent open can supersede it.
+    const myToken = Symbol();
+    openToken = myToken;
 
     // Save original DOM position for exact restore (R10).
     const originalParent = el.parentNode;
@@ -25,8 +30,20 @@
     // Wait for natural dimensions if not yet loaded (avoids 0-size div-by-zero).
     await waitForNaturalSize(el);
 
+    // If superseded by another open while awaiting, bail out without touching session.
+    if (openToken !== myToken) {
+      overlay.remove();
+      el.classList.remove('mediascope-media');
+      return;
+    }
+
     // Fit + apply remembered zoom, then render.
     const rememberedZoom = await readRememberedZoom();
+    if (openToken !== myToken) {
+      overlay.remove();
+      el.classList.remove('mediascope-media');
+      return;
+    }
     const fit = M.computeFitScale(naturalW(el), naturalH(el), window.innerWidth, window.innerHeight);
     state.zoom = M.applyRememberedZoom(fit, rememberedZoom);
 
