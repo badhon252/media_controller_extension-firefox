@@ -74,3 +74,12 @@ test('composeFilter builds brightness contrast saturate', () => {
   const s = { brightness: 120, contrast: 80, saturate: 100 };
   assert.equal(composeFilter(s), 'brightness(120%) contrast(80%) saturate(100%)');
 });
+
+import { nextRotation } from '../src/viewer-math.js';
+
+test('nextRotation cycles 0 -> 90 -> 180 -> 270 -> 0', () => {
+  assert.equal(nextRotation(0), 90);
+  assert.equal(nextRotation(90), 180);
+  assert.equal(nextRotation(180), 270);
+  assert.equal(nextRotation(270), 0);
+});

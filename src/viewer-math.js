@@ -70,3 +70,8 @@ export function composeTransform(s) {
 export function composeFilter(s) {
   return `brightness(${s.brightness}%) contrast(${s.contrast}%) saturate(${s.saturate}%)`;
 }
+
+/** Cycle rotation by 90deg, wrapping at 360. */
+export function nextRotation(current) {
+  return (current + 90) % 360;
+}
