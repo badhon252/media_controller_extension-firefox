@@ -1,0 +1,98 @@
+/* src/viewer.css — dark theme + hostile-page-resistant overlay. */
+
+.mediascope-overlay {
+  /* D4: survive z-index wars, position traps, and overflow clipping */
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2147483647 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: #000 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: hidden !important;
+  /* reset inherited transforms that would skew our coordinate space */
+  transform: none !important;
+  filter: none !important;
+  cursor: grab;
+}
+
+.mediascope-overlay.is-dragging {
+  cursor: grabbing;
+}
+
+/* The lifted media lives centered; viewer.js sets transform/filter inline. */
+.mediascope-media {
+  max-width: none !important;
+  max-height: none !important;
+  position: relative;
+  transform-origin: center center;
+  user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: auto;
+}
+
+/* Bottom-center media-player-style toolbar (N1). */
+.mediascope-toolbar {
+  position: fixed !important;
+  left: 50% !important;
+  bottom: 24px !important;
+  transform: translateX(-50%) !important;
+  z-index: 2147483647 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 8px 12px !important;
+  background: rgba(26, 26, 26, 0.85) !important;
+  border-radius: 10px !important;
+  color: #fff !important;
+  font-family: system-ui, sans-serif !important;
+  font-size: 13px !important;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.6) !important;
+}
+
+.mediascope-toolbar button {
+  background: transparent !important;
+  border: 0 !important;
+  color: #fff !important;
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 8px !important;
+  cursor: pointer !important;
+  font-size: 16px !important;
+}
+.mediascope-toolbar button:hover { background: rgba(255,255,255,0.12) !important; }
+
+.mediascope-toolbar input[type='range'] {
+  width: 90px !important;
+  accent-color: #fff !important;
+}
+
+.mediascope-toolbar label {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  opacity: 0.85 !important;
+}
+
+.mediascope-divider {
+  width: 1px !important;
+  height: 24px !important;
+  background: rgba(255,255,255,0.2) !important;
+  margin: 0 4px !important;
+}
+
+.mediascope-notice {
+  position: fixed !important;
+  top: 24px !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  z-index: 2147483647 !important;
+  background: rgba(26,26,26,0.92) !important;
+  color: #fff !important;
+  padding: 10px 16px !important;
+  border-radius: 8px !important;
+  font-family: system-ui, sans-serif !important;
+  font-size: 13px !important;
+}
