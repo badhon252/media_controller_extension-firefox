@@ -82,14 +82,107 @@
   // Expose close for toolbar (Task 12) and as a safety escape hatch.
   window.mediascopeClose = closeViewer;
 
-  // --- input wiring placeholder; replaced fully in Task 12 ---
+  // --- input wiring: zoom, pan, rotate, flip, filters, toolbar ---
   function wireInput(sess) {
+    const { overlay, media, state } = sess;
+
+    // Build toolbar (N1: bottom-center).
+    const toolbar = buildToolbar(state, {
+      onRotate: () => { state.rotation = M.nextRotation(state.rotation); render(media, state); },
+      onFlipH: () => { state.flipH = !state.flipH; render(media, state); },
+      onFlipV: () => { state.flipV = !state.flipV; render(media, state); },
+      onFilter: () => render(media, state),
+      onClose: closeViewer,
+      onFit: () => { // reset to opening fit (auto-fit + remembered zoom, per R3/R8)
+        state.zoom = M.applyRememberedZoom(sess.fitScale, sess.rememberedZoom);
+        state.panX = 0; state.panY = 0;
+        render(media, state);
+      },
+    });
+    overlay.appendChild(toolbar);
+
+    // R2: close on Esc and backdrop click.
     sess.onKey = (e) => { if (e.key === 'Escape') closeViewer(); };
     document.addEventListener('keydown', sess.onKey);
-    sess.overlay.addEventListener('click', (e) => {
-      // R2: click on backdrop (not media/toolbar) closes.
-      if (e.target === sess.overlay) closeViewer();
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) closeViewer(); });
+
+    // R3: wheel zoom toward cursor; persist zoom (R9).
+    overlay.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const rect = media.getBoundingClientRect();
+      const cursorLocalX = (e.clientX - (rect.left + rect.width / 2));
+      const cursorLocalY = (e.clientY - (rect.top + rect.height / 2));
+      const oldZoom = state.zoom;
+      const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
+      const newZoom = M.clampZoom(state.zoom * factor);
+      const pan = M.recomputePanForZoom({ x: state.panX, y: state.panY }, cursorLocalX, cursorLocalY, oldZoom, newZoom);
+      state.panX = pan.x; state.panY = pan.y; state.zoom = newZoom;
+      render(media, state);
+      // Store multiplier over base fit so it applies to differently-sized images.
+      const multiplier = newZoom / sess.fitScale;
+      window.mediascopeInternal.writeRememberedZoom(multiplier);
+    }, { passive: false });
+
+    // R3: double-click resets to opening fit (auto-fit + remembered zoom).
+    media.addEventListener('dblclick', () => {
+      state.zoom = M.applyRememberedZoom(sess.fitScale, sess.rememberedZoom);
+      state.panX = 0; state.panY = 0;
+      render(media, state);
     });
+
+    // R4: drag to pan freely (no constraints).
+    let dragging = false, startX = 0, startY = 0, startPanX = 0, startPanY = 0;
+    media.addEventListener('pointerdown', (e) => {
+      dragging = true; startX = e.clientX; startY = e.clientY;
+      startPanX = state.panX; startPanY = state.panY;
+      media.setPointerCapture(e.pointerId);
+      overlay.classList.add('is-dragging');
+    });
+    media.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      state.panX = startPanX + (e.clientX - startX);
+      state.panY = startPanY + (e.clientY - startY);
+      render(media, state);
+    });
+    const endDrag = (e) => {
+      dragging = false;
+      overlay.classList.remove('is-dragging');
+      try { media.releasePointerCapture(e.pointerId); } catch {}
+    };
+    media.addEventListener('pointerup', endDrag);
+    media.addEventListener('pointercancel', endDrag);
+  }
+
+  function buildToolbar(state, handlers) {
+    const tb = document.createElement('div');
+    tb.className = 'mediascope-toolbar';
+    tb.addEventListener('click', (e) => e.stopPropagation()); // don't close when clicking controls
+
+    const btn = (label, onClick) => {
+      const b = document.createElement('button');
+      b.textContent = label;
+      b.addEventListener('click', onClick);
+      return b;
+    };
+    const div = () => { const d = document.createElement('div'); d.className = 'mediascope-divider'; return d; };
+
+    tb.appendChild(btn('⟳', handlers.onRotate));
+    tb.appendChild(btn('⇄', handlers.onFlipH));
+    tb.appendChild(btn('⇅', handlers.onFlipV));
+    tb.appendChild(btn('⤢', handlers.onFit));
+    tb.appendChild(div());
+    ['brightness', 'contrast', 'saturate'].forEach((name) => {
+      const wrap = document.createElement('label');
+      wrap.textContent = name[0].toUpperCase();
+      const r = document.createElement('input');
+      r.type = 'range'; r.min = 0; r.max = 200; r.value = state[name];
+      r.addEventListener('input', () => { state[name] = Number(r.value); handlers.onFilter(); });
+      wrap.appendChild(r);
+      tb.appendChild(wrap);
+    });
+    tb.appendChild(div());
+    tb.appendChild(btn('✕', handlers.onClose));
+    return tb;
   }
 
   // --- storage helpers (R9 zoom memory) ---
