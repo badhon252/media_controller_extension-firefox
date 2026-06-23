@@ -20,6 +20,10 @@
     // Lift: move the real element (keeps playback/state alive).
     el.classList.add('mediascope-media');
     overlay.appendChild(el);
+    document.body.appendChild(overlay);
+
+    // Wait for natural dimensions if not yet loaded (avoids 0-size div-by-zero).
+    await waitForNaturalSize(el);
 
     // Fit + apply remembered zoom, then render.
     const rememberedZoom = await readRememberedZoom();
@@ -39,13 +43,23 @@
     session.guard = guard;
 
     wireInput(session);
-    document.body.appendChild(overlay);
 
     // §8: detect DRM/CDM-protected video that renders black after lift.
     if (el instanceof HTMLVideoElement) {
       monitorBlackFrames(el, overlay);
     }
   };
+
+  /** Resolve once an element has non-zero natural dimensions (or after a short timeout). */
+  function waitForNaturalSize(el) {
+    return new Promise((resolve) => {
+      if (naturalW(el) > 0 && naturalH(el) > 0) return resolve();
+      const done = () => { el.removeEventListener('loadedmetadata', done); el.removeEventListener('load', done); resolve(); };
+      el.addEventListener('loadedmetadata', done); // video
+      el.addEventListener('load', done);           // image
+      setTimeout(done, 1500);                       // safety: don't hang forever
+    });
+  }
 
   function buildOverlay() {
     const ov = document.createElement('div');
@@ -67,7 +81,7 @@
 
   function closeViewer() {
     if (!session) return;
-    const { overlay, media, originalParent, originalNext, guard } = session;
+    const { overlay, media, originalParent, originalNext, guard, onKey } = session;
 
     // Restore element to exact original position (R10).
     media.style.transform = '';
@@ -79,6 +93,8 @@
       originalParent.appendChild(media);
     }
 
+    // Remove leaked document-level listener (Esc keydown added in wireInput).
+    if (onKey) document.removeEventListener('keydown', onKey);
     guard?.disconnect();
     overlay.remove();
     session = null;
