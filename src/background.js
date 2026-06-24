@@ -20,7 +20,7 @@
     browser.menus.create({
       id: MENU_MD,
       title: 'Save page as Markdown',
-      contexts: ['page'],
+      contexts: ['all'],
     });
   }
 
