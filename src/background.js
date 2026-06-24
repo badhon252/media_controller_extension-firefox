@@ -5,10 +5,13 @@
   const MENU_ID = 'mediascope-open';
   const MENU_MD = 'mediascope-save-md';
 
-  // Register menus at script load time (not inside onInstalled).
-  // Temporary add-ons reload the background script but don't re-fire onInstalled,
-  // so menus must be created here to survive reload.
-  browser.menus.removeAll().then(() => {
+  // Register menus. Firefox MV3 background scripts are non-persistent: they may be
+  // suspended and resumed, and there's a known bug where context menus can disappear
+  // (https://discourse.mozilla.org/t/missing-context-menus-mv3/133132).
+  // Defense: register in BOTH onInstalled AND onStartup AND at top-level script load.
+  // browser.menus.create() with an existing ID updates the item (no error), so
+  // calling it multiple times is safe and idempotent.
+  function registerMenus() {
     browser.menus.create({
       id: MENU_ID,
       title: 'Open in MediaScope (fullscreen)',
@@ -19,7 +22,11 @@
       title: 'Save page as Markdown',
       contexts: ['page'],
     });
-  });
+  }
+
+  registerMenus();                                  // runs on every background start
+  browser.runtime.onInstalled.addListener(registerMenus);  // runs on install/upgrade
+  browser.runtime.onStartup.addListener(registerMenus);    // runs on browser launch
 
   // R1(a): right-click on image/video -> send open with the element id.
   browser.menus.onClicked.addListener((info, tab) => {
