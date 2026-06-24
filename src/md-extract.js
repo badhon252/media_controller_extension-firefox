@@ -149,24 +149,16 @@
   }
 
   /**
-   * Download the markdown text via the browser.downloads API.
-   * Falls back to a data-URL link click if the API is unavailable.
+   * Extract the markdown content and send it to the background script
+   * for download (content scripts can't use browser.downloads).
    */
   function downloadMarkdown(text, filename) {
-    try {
-      const blob = new Blob([text], { type: 'text/markdown' });
-      const url = URL.createObjectURL(blob);
-      if (browser?.downloads?.download) {
-        browser.downloads.download({ url, filename, saveAs: true, conflictAction: 'uniquify' })
-          .then(() => setTimeout(() => URL.revokeObjectURL(url), 60000));
-      } else {
-        const a = document.createElement('a');
-        a.href = url; a.download = filename;
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 60000);
-      }
-    } catch (e) {
-      console.error('MediaScope: failed to save markdown', e);
-    }
+    // Encode as data URL so the background script can download it.
+    const dataUrl = 'data:text/markdown;charset=utf-8,' + encodeURIComponent(text);
+    browser.runtime.sendMessage({
+      type: 'mediascope-download-md',
+      url: dataUrl,
+      filename,
+    }).catch((e) => console.error('MediaScope: failed to send markdown for download', e));
   }
 })();

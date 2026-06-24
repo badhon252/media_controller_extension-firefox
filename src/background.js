@@ -42,4 +42,16 @@
         .catch(() => { /* ignore pages without a content script */ });
     });
   });
+
+  // Handle markdown download requests from content scripts (downloads API = background only).
+  browser.runtime.onMessage.addListener((msg) => {
+    if (msg?.type === 'mediascope-download-md') {
+      browser.downloads.download({
+        url: msg.url,
+        filename: msg.filename,
+        saveAs: true,
+        conflictAction: 'uniquify',
+      }).catch((e) => console.error('MediaScope: download failed', e));
+    }
+  });
 })();
