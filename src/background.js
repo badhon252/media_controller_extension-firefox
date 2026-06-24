@@ -5,7 +5,10 @@
   const MENU_ID = 'mediascope-open';
   const MENU_MD = 'mediascope-save-md';
 
-  browser.runtime.onInstalled.addListener(() => {
+  // Register menus at script load time (not inside onInstalled).
+  // Temporary add-ons reload the background script but don't re-fire onInstalled,
+  // so menus must be created here to survive reload.
+  browser.menus.removeAll().then(() => {
     browser.menus.create({
       id: MENU_ID,
       title: 'Open in MediaScope (fullscreen)',
