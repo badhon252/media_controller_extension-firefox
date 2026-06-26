@@ -54,14 +54,29 @@
   });
 
   // Handle markdown download requests from content scripts (downloads API = background only).
+  // Firefox's downloads API silently fails on data: URLs, so we build a Blob object URL here.
   browser.runtime.onMessage.addListener((msg) => {
     if (msg?.type === 'mediascope-download-md') {
-      browser.downloads.download({
-        url: msg.url,
-        filename: msg.filename,
-        saveAs: true,
-        conflictAction: 'uniquify',
-      }).catch((e) => console.error('MediaScope: download failed', e));
+      try {
+        const blob = new Blob([msg.text], { type: 'text/markdown;charset=utf-8' });
+        const objectUrl = URL.createObjectURL(blob);
+        browser.downloads.download({
+          url: objectUrl,
+          filename: msg.filename,
+          saveAs: true,
+          conflictAction: 'uniquify',
+        }).then((id) => {
+          // Revoke after the download completes.
+          browser.downloads.onChanged.addListener(function onChanged(delta) {
+            if (delta.id === id && delta.state?.current === 'complete') {
+              URL.revokeObjectURL(objectUrl);
+              browser.downloads.onChanged.removeListener(onChanged);
+            }
+          });
+        }).catch((e) => console.error('MediaScope: download failed', e));
+      } catch (e) {
+        console.error('MediaScope: download setup failed', e);
+      }
     }
   });
 })();

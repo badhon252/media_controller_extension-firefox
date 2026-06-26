@@ -149,15 +149,14 @@
   }
 
   /**
-   * Extract the markdown content and send it to the background script
-   * for download (content scripts can't use browser.downloads).
+   * Send the markdown text to the background script for download.
+   * Content scripts can't use browser.downloads; the background creates a
+   * Blob + object URL (data: URLs silently fail in Firefox's downloads API).
    */
   function downloadMarkdown(text, filename) {
-    // Encode as data URL so the background script can download it.
-    const dataUrl = 'data:text/markdown;charset=utf-8,' + encodeURIComponent(text);
     browser.runtime.sendMessage({
       type: 'mediascope-download-md',
-      url: dataUrl,
+      text,
       filename,
     }).catch((e) => console.error('MediaScope: failed to send markdown for download', e));
   }
